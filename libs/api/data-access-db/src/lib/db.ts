@@ -200,6 +200,9 @@ export async function fulfillOrder({
   orderSubtotal: number
   customerPhone: string | null
 }) {
+  // an undefined id would make the `where` below match EVERY unfulfilled order
+  if (!id) return null
+
   // Atomic claim: only the first of several concurrent webhook deliveries flips
   // fulfilled=false -> true. The others get null and must not send emails again
   // (a plain read-then-update let 5 parallel deliveries send 10 emails).

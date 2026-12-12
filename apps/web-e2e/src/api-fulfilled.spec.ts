@@ -253,6 +253,63 @@ test.describe('POST /api/fulfilled (Stripe webhook)', () => {
     })
   })
 
+  test('an event without a session id never touches other open orders', async ({ request }) => {
+    const [first, second] = [orderId() + '_a', orderId() + '_b']
+    await createInitialOrder(first)
+    await createInitialOrder(second)
+    // Prisma treats `where: { id: undefined }` as "no filter": without a guard this one event
+    // marked EVERY unfulfilled order as paid with this customer's data
+    const payload = JSON.stringify(
+      checkoutSessionCompletedEvent('cs_test_placeholder', { id: undefined })
+    )
+    const response = await request.post('/api/fulfilled', {
+      data: payload,
+      headers: { 'content-type': 'application/json', 'stripe-signature': signWebhook(payload) }
+    })
+    expect(response.status()).toBe(200)
+    expect(await response.json()).toEqual({ success: false, reason: 'order_not_found' })
+    for (const id of [first, second]) {
+      expect(await db().order.findUnique({ where: { id } })).toMatchObject({
+        fulfilled: false,
+        customerEmail: null
+      })
+      await db().order.delete({ where: { id } })
+    }
+  })
+
+  test('an unpaid session (delayed payment method) is fulfilled only when the payment succeeds', async ({
+    request
+  }) => {
+    const id = orderId()
+    await createInitialOrder(id)
+    const send = async (event: object) => {
+      const payload = JSON.stringify(event)
+      return request.post('/api/fulfilled', {
+        data: payload,
+        headers: { 'content-type': 'application/json', 'stripe-signature': signWebhook(payload) }
+      })
+    }
+
+    // checkout finished, but the money has not arrived yet (bank debit, voucher, ...)
+    const pending = await send(checkoutSessionCompletedEvent(id, { payment_status: 'unpaid' }))
+    expect(pending.status()).toBe(200)
+    expect(await pending.json()).toEqual({ success: true, skipped: 'payment_pending' })
+    expect(await db().order.findUnique({ where: { id } })).toMatchObject({ fulfilled: false })
+
+    // Stripe reports the money later with its own event type
+    const paid = await send({
+      ...checkoutSessionCompletedEvent(id, { payment_status: 'paid' }),
+      type: 'checkout.session.async_payment_succeeded'
+    })
+    expect(paid.status()).toBe(200)
+    expect(await paid.json()).toEqual({ success: true })
+    expect(await db().order.findUnique({ where: { id } })).toMatchObject({
+      fulfilled: true,
+      customerEmail: 'e2e-buyer@example.com'
+    })
+    await db().order.delete({ where: { id } })
+  })
+
   test('a mailer failure answers 500 and the Stripe retry still fulfils and emails', async ({
     request
   }) => {

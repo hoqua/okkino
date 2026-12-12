@@ -50,9 +50,20 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Handle the checkout.session.completed event
-    if (event.type === 'checkout.session.completed') {
+    // checkout.session.completed arrives when the customer finishes the checkout page;
+    // async_payment_succeeded arrives later for delayed payment methods (bank debits, vouchers)
+    if (
+      event.type === 'checkout.session.completed' ||
+      event.type === 'checkout.session.async_payment_succeeded'
+    ) {
       const object = event.data.object as Stripe.Checkout.Session
+      // Prisma reads `where: { id: undefined }` as "no filter": never query without the id
+      if (!object.id) return orderNotFound(event)
+      if (object.payment_status === 'unpaid') {
+        // the money has not arrived yet: fulfil on checkout.session.async_payment_succeeded
+        console.log('🔔  Checkout completed, payment pending', object.id)
+        return NextResponse.json({ success: true, skipped: 'payment_pending' })
+      }
       console.log('🔔  Payment was successful!', object)
 
       const total = (object.amount_total ?? 0) / 100
