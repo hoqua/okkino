@@ -1,4 +1,4 @@
-import { Body, Font, Head, Html, Tailwind } from '@react-email/components'
+import { Body, Font, Head, Html, Tailwind } from 'react-email'
 import { ReactNode } from 'react'
 
 export default function EmailLayout({ children }: { children: ReactNode }) {

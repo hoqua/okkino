@@ -7,35 +7,38 @@ const { withNx } = require('@nx/next/plugins/with-nx')
 // with Sentry.
 // https://nextjs.org/docs/api-reference/next.config.js/introduction
 
-const { withSentryConfig, wrapApiHandlerWithSentry } = require('@sentry/nextjs')
+const { withSentryConfig } = require('@sentry/nextjs/config')
 
-const sentryWebpackPluginOptions = {
+/**
+ * Build-time options of the Sentry SDK. Source maps are neither generated nor uploaded and no
+ * release is created during the build (the same as before the SDK upgrade, where both webpack
+ * plugins were disabled).
+ * @type {import('@sentry/nextjs/config').SentryBuildOptions}
+ */
+const sentryBuildOptions = {
   org: 'okkino',
   project: 'okkino-web',
 
-  // An auth token is required for uploading source maps.
-  // You can get an auth token from https://sentry.io/settings/account/api/auth-tokens/
-  // The token must have `project:releases` and `org:read` scopes for uploading source maps
+  // Only needed if source map upload is ever turned on (scopes `project:releases`, `org:read`)
   authToken: process.env.SENTRY_AUTH_TOKEN,
 
-  silent: true // Suppresses all logs
+  silent: true, // Suppresses all logs
+  telemetry: false,
+  sourcemaps: { disable: true },
+  release: { create: false, finalize: false },
+
+  // Routes browser requests to Sentry through a Next.js rewrite to circumvent ad-blockers
+  // NB: cannot be enabled until we find a way to scrum cookies, otherwise it exceeds the cookie limit
+  // tunnelRoute: '/monitoring',
+
+  // Automatically tree-shake Sentry logger statements to reduce bundle size
+  bundleSizeOptimizations: { excludeDebugStatements: true }
 }
 
 /**
  * @type {import('@nx/next/plugins/with-nx').WithNxOptions}
  **/
 const nextConfig = {
-  sentry: {
-    disableServerWebpackPlugin: true,
-    disableClientWebpackPlugin: true,
-    // Routes browser requests to Sentry through a Next.js rewrite to circumvent ad-blockers
-    // NB: cannot be enabled until we find a way to scrum cookies, otherwise it exceeds the cookie limit
-    // tunnelRoute: '/monitoring',
-    // Hides source maps from generated client bundles
-    hideSourceMaps: true,
-    // Automatically tree-shake Sentry logger statements to reduce bundle size
-    disableLogger: true
-  },
   images: {
     remotePatterns: [
       {
@@ -46,4 +49,4 @@ const nextConfig = {
   }
 }
 
-module.exports = withSentryConfig(withNx(nextConfig), sentryWebpackPluginOptions)
+module.exports = withSentryConfig(withNx(nextConfig), sentryBuildOptions)

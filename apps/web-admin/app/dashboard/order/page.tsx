@@ -3,8 +3,8 @@ import Link from 'next/link'
 
 type SortType = 'fulfilled' | 'unfulfilled' | 'all' | 'shipped'
 
-export default async function OrdersPage(props: { searchParams: { sort: SortType } }) {
-  const sort = props.searchParams.sort
+export default async function OrdersPage(props: { searchParams: Promise<{ sort: SortType }> }) {
+  const { sort } = await props.searchParams
 
   const orders = await getOrders()
   return (

@@ -1,6 +1,10 @@
 import Link from 'next/link'
 import { SignOutButton } from '@clerk/nextjs'
 
+// Always render the admin from the live DB. Clerk 5 made every route dynamic as a side effect;
+// Clerk 7 does not, which turned the product list into a build-time snapshot.
+export const dynamic = 'force-dynamic'
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="drawer lg:drawer-open">

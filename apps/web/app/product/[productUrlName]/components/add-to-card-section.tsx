@@ -4,7 +4,7 @@ import { FC, useState } from 'react'
 import { ProductPropsSelector } from './product-props-selector'
 import Link from 'next/link'
 import { RouteName } from '../../../components/common/constants'
-import { OrderProduct } from '@okkino/shared/schema'
+import { OrderProduct, MAX_QUANTITY_PER_LINE } from '@okkino/shared/schema'
 import { useCart } from '../../../_shared/hooks'
 import { compareCartProducts } from '../../../_shared/utils'
 import { Price } from '../../../_shared/price'
@@ -74,7 +74,7 @@ export const AddToCartSection: FC<IProps> = (props) => {
       const existingProduct = newCart.find((p) => compareCartProducts(p, newProduct))
 
       if (existingProduct) {
-        existingProduct.quantity += 1
+        existingProduct.quantity = Math.min(existingProduct.quantity + 1, MAX_QUANTITY_PER_LINE)
       } else {
         newCart.push(newProduct)
       }

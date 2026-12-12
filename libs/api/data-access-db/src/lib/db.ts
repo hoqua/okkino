@@ -146,15 +146,37 @@ export async function getProductLength() {
   return productLength as { id: string; name: string }[]
 }
 
-export async function createInitialOrder(id: string, checkout: CheckoutProduct) {
-  await db.order.create({
-    data: {
-      id,
-      language: 'en',
-      products: checkout.products,
-      address: {}
+/** Products the checkout route re-prices server-side; deleted products are not sold. */
+export async function getProductsByIds(ids: string[]) {
+  return db.product.findMany({
+    where: { id: { in: ids }, deleted: false },
+    select: {
+      id: true,
+      textName: true,
+      price: true,
+      discountPrice: true,
+      hasLength: true,
+      images: { select: { url: true }, orderBy: { order: 'asc' } },
+      availableColors: { select: { name: true, value: true } },
+      productSizes: { select: { name: true } }
     }
   })
+}
+
+/**
+ * The Order id is the Stripe Checkout Session id. A retried or double-submitted checkout
+ * must not fail on the unique key (Prisma P2002); the existing row is kept as is (never
+ * overwritten, it may already be paid).
+ */
+export async function createInitialOrder(id: string, checkout: CheckoutProduct) {
+  try {
+    await db.order.create({
+      data: { id, language: 'en', products: checkout.products, address: {} }
+    })
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return
+    throw error
+  }
 }
 
 export async function fulfillOrder({
@@ -170,16 +192,22 @@ export async function fulfillOrder({
 }: {
   id: string
   address: Prisma.InputJsonValue
-  customerName: string
+  customerName: string | null
   total: number
-  customerEmail: string
+  customerEmail: string | null
   deliveryPrice: number
   paymentIntent: string
   orderSubtotal: number
-  customerPhone: string
+  customerPhone: string | null
 }) {
-  return db.order.update({
-    where: { id },
+  // an undefined id would make the `where` below match EVERY unfulfilled order
+  if (!id) return null
+
+  // Atomic claim: only the first of several concurrent webhook deliveries flips
+  // fulfilled=false -> true. The others get null and must not send emails again
+  // (a plain read-then-update let 5 parallel deliveries send 10 emails).
+  const claimed = await db.order.updateMany({
+    where: { id, fulfilled: false },
     data: {
       fulfilled: true,
       address,
@@ -192,6 +220,17 @@ export async function fulfillOrder({
       customerPhone
     }
   })
+  if (claimed.count === 0) return null
+
+  return db.order.findUniqueOrThrow({ where: { id } })
+}
+
+/**
+ * Undo the fulfillOrder claim when a later step (sending the emails) failed, so that the
+ * Stripe retry of the same event fulfils and emails again instead of being skipped.
+ */
+export async function releaseOrderClaim(id: string) {
+  await db.order.updateMany({ where: { id, fulfilled: true }, data: { fulfilled: false } })
 }
 
 export async function shipOrder(id: string) {

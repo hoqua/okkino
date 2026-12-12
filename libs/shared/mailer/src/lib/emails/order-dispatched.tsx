@@ -1,5 +1,5 @@
 import EmailLayout from './common/email-layout'
-import { Container, Img, Section, Text } from '@react-email/components'
+import { Container, Img, Section, Text } from 'react-email'
 import { ProductSection } from './common/product-section'
 import { OrderDetails } from './common/order-details'
 import { Footer } from './common/footer'

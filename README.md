@@ -4,13 +4,20 @@ This project was generated using [Nx](https://nx.dev).
 
 ## Run
 
-Prerequisites: Docker, Node
+Prerequisites: Docker, Node 24 (`.nvmrc`), pnpm 10 (`corepack enable` picks the version from `package.json`)
 
-1. clone git repo
-2. npm i
-3. npm run dockers:dev
-4. npm run db:migrate:dev
-5. npm run start
+1. `pnpm install`
+2. `cp .local.env.example .local.env` (works as is for the storefront: stripe-mock, no SMTP, no Sentry)
+3. `pnpm start:db && pnpm db:migrate:dev && pnpm db:seed:dev`
+4. `pnpm start:web` (storefront, http://localhost:4200)
+5. `pnpm start:web-admin` (admin, http://localhost:3000; needs Clerk and uploadthing keys in `.local.env`)
+
+## Test
+
+- `pnpm exec nx run-many -t lint test`
+- `pnpm e2e:web`: Playwright suite in `apps/web-e2e` against the storefront. It starts the dev
+  server and the stripe-mock container when they are not running; Postgres has to be up and seeded
+  (step 3).
 
 ## Useful commands
 

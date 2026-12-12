@@ -7,11 +7,12 @@ import { PRODUCT_SIZES, TEXT_EDITOR_CLASSES } from '@okkino/web/utils-shared'
 import { ScrollToTop } from './components/scroll-to-top'
 
 interface IProductPageProps {
-  params: { productUrlName: string }
+  params: Promise<{ productUrlName: string }>
 }
 
 export async function generateMetadata({ params }: IProductPageProps): Promise<Metadata> {
-  const product = await getProduct(decodeURI(params.productUrlName))
+  const { productUrlName } = await params
+  const product = await getProduct(decodeURI(productUrlName))
 
   if (!product) {
     return {}
@@ -30,8 +31,9 @@ export async function generateMetadata({ params }: IProductPageProps): Promise<M
 }
 
 export default async function Page({ params }: IProductPageProps) {
+  const { productUrlName } = await params
   const productLengths = await getProductLength()
-  const product = await getProduct(decodeURI(params.productUrlName))
+  const product = await getProduct(decodeURI(productUrlName))
 
   if (!product) {
     notFound()
@@ -68,7 +70,7 @@ export default async function Page({ params }: IProductPageProps) {
     offers: {
       '@type': 'Offer',
       price: price,
-      priceCurrency: 'USD',
+      priceCurrency: 'EUR',
       availability: 'https://schema.org/InStock'
     },
     mpn: id,

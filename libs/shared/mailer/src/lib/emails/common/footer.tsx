@@ -1,4 +1,4 @@
-import { Section, Text, Link } from '@react-email/components'
+import { Section, Text, Link } from 'react-email'
 
 export function Footer({ cancel }: { cancel?: boolean }) {
   return (

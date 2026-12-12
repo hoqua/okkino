@@ -3,7 +3,6 @@ import { Lato } from 'next/font/google'
 import Image from 'next/image'
 import Link from 'next/link'
 import Script from 'next/script'
-import nextDynamic from 'next/dynamic'
 import { ReactNode } from 'react'
 
 export const metadata: Metadata = {
@@ -14,13 +13,7 @@ export const metadata: Metadata = {
 import MobileMenu from './components/menu/mobile-menu/mobile-menu'
 import { DesktopMenu } from './components/menu/desktop-menu/desktop-menu'
 
-const CartIcon = nextDynamic(
-  () => import('./components/menu/cart-icon').then((mod) => mod.CartIcon),
-  {
-    ssr: false,
-    loading: () => <span className="text-xs uppercase text-black">CART</span>
-  }
-)
+import { CartIconLazy as CartIcon } from './components/menu/cart-icon-lazy'
 import { getProductCategories } from '@okkino/api/data-access-db'
 import { Analytics } from '@vercel/analytics/next'
 import '../styles/global.css'

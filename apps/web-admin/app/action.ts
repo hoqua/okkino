@@ -13,6 +13,17 @@ import { redirect } from 'next/navigation'
 
 const stripe = new Stripe(webAdminEnv.stripe.secretKey, { apiVersion: '2022-11-15' })
 
+/**
+ * Every server action checks the session itself. The Clerk middleware alone is not enough: its
+ * matcher skips URLs that look like static files (`/dashboard/x.css`), and a server action can
+ * be POSTed to any URL of the app, so an action without this check ran for anonymous callers.
+ */
+async function requireUser(action: string) {
+  const user = await currentUser()
+  if (!user) throw new Error(`You must be logged in to ${action}`)
+  return user
+}
+
 export async function emailAndShipOrder(data: {
   name: string
   email: string
@@ -26,6 +37,8 @@ export async function emailAndShipOrder(data: {
   subTotal: number
   tracking_number: string
 }) {
+  await requireUser('ship orders')
+
   await shipOrder(data.orderId)
   await sendDispatchedOrderEmail({
     order: {
@@ -57,6 +70,8 @@ export async function emailAndCancelOrder(data: {
   shipping: number
   subTotal: number
 }) {
+  await requireUser('cancel orders')
+
   await cancelOrder(data.orderId)
 
   await sendCancelOrderEmail({
@@ -74,6 +89,8 @@ export async function emailAndCancelOrder(data: {
 }
 
 export async function removeOrder(orderId: string) {
+  await requireUser('delete orders')
+
   await deleteOrder(orderId)
   redirect('/dashboard/order')
 }
@@ -162,6 +179,8 @@ export async function saveProduct(data: ProductForm) {
 }
 
 export async function refundOrder(paymentIntent: string | null, orderId: string) {
+  await requireUser('refund orders')
+
   try {
     if (!paymentIntent) {
       throw new Error('Payment intent is not provided')

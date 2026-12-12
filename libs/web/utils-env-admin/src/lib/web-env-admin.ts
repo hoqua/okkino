@@ -10,6 +10,12 @@ const webAdminEnvSchema = z.object({
     secretKey: z.string()
   }),
   deployHook: z.string().url(),
+  // uploadthing v7 reads UPLOADTHING_TOKEN itself (it replaced UPLOADTHING_SECRET and
+  // UPLOADTHING_APP_ID). Listed here so that a deploy without it fails at validation, not at the
+  // first upload in the admin.
+  uploadthing: z.object({
+    token: z.string()
+  }),
   email: z.object({
     pass: z.string()
   })
@@ -29,6 +35,9 @@ export const webAdminEnv = getEnv({
     secretKey: process.env['STRIPE_SECRET_KEY']
   },
   deployHook: process.env['DEPLOY_HOOK_URL'],
+  uploadthing: {
+    token: process.env['UPLOADTHING_TOKEN']
+  },
   email: {
     pass: process.env['EMAIL_PASS']
   }

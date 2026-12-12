@@ -3,7 +3,6 @@
 import CartEmpty from './cart-empty'
 import { useInView } from 'react-intersection-observer'
 import { useEffect, useState, useTransition } from 'react'
-import getStripe from '../utils'
 import { CheckoutProduct, DeliveryOptions } from '@okkino/shared/schema'
 import { OrderProduct } from '@okkino/shared/schema'
 import { useCart } from '../../_shared/hooks'
@@ -13,21 +12,21 @@ import { RouteName } from '../../components/common/constants'
 import Link from 'next/link'
 import { CartProductCard } from '../../_shared/cart-product-card'
 
+class CheckoutError extends Error {
+  constructor(public userMessage: string | null) {
+    super(userMessage ?? 'Error creating checkout session')
+  }
+}
+
 export default function Cart() {
   const [isPending, startTransition] = useTransition()
   const { ref, inView } = useInView({ threshold: 0.99 })
   const [delivery, setDelivery] = useState<DeliveryOptions>(DeliveryOptions.enum.standard)
   const [cart, setCart] = useCart()
+  const [checkoutError, setCheckoutError] = useState<string | null>(null)
 
   useEffect(() => {
     window.scrollTo(0, 0)
-  }, [])
-
-  useEffect(() => {
-    getStripe().catch((error) => {
-      console.error('Error loading Stripe', error)
-      throw error
-    })
   }, [])
 
   function removeProductFromCart(removeProduct: OrderProduct) {
@@ -36,27 +35,31 @@ export default function Cart() {
   }
 
   async function handleCheckout() {
+    setCheckoutError(null)
     try {
-      const checkout: CheckoutProduct = {
-        host: window.location.origin,
-        delivery,
-        products: cart
-      }
+      const checkout: CheckoutProduct = { delivery, products: cart }
       const response = await fetch('/api/checkout', {
         method: 'POST',
         body: JSON.stringify(checkout)
       })
 
-      if (response.status !== 200) throw new Error('Error creating checkout session')
+      if (response.status !== 200) {
+        // 400 carries a reason the user can act on (unknown product, quantity cap); 5xx does not
+        const body = await response.json().catch(() => null)
+        const reason =
+          response.status === 400 && body?.message ? `${t.checkoutError} (${body.message})` : null
+        throw new CheckoutError(reason)
+      }
 
       const data = await response.json()
+      if (!data?.url) throw new Error('Checkout session has no url')
 
-      const stripe = await getStripe()
-      const { error } = await stripe!.redirectToCheckout({ sessionId: data.id })
-      if (error) throw new Error(error.message)
+      // Stripe-hosted checkout page; no Stripe.js involved (OKKINO-WEB-92)
+      window.location.assign(data.url)
     } catch (error) {
-      console.log(error)
-      throw error
+      // a throw inside startTransition would be an unhandled rejection: show it instead
+      console.error('Checkout failed', error)
+      setCheckoutError((error instanceof CheckoutError && error.userMessage) || t.checkoutError)
     }
   }
 
@@ -157,6 +160,12 @@ export default function Cart() {
           }
         />
 
+        {checkoutError && (
+          <p role="alert" className="mt-4 text-xs uppercase text-red-400">
+            {checkoutError}
+          </p>
+        )}
+
         {/*POST CHECKOUT SPACER*/}
         {inView && <div className="h-14" />}
 
@@ -186,6 +195,7 @@ const t = {
     items: 'items'
   },
   total: 'total',
+  checkoutError: 'Could not start the checkout. Please try again.',
   delivery: {
     delivery: 'delivery',
     standard: 'standard',
