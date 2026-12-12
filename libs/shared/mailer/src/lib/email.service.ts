@@ -21,6 +21,26 @@ const defaultEmailOptions = {
 
 let transporter: Transporter
 export const getTransporter = async (pass: string) => {
+  if (!transporter && process.env['EMAIL_TRANSPORT'] === 'json') {
+    // Local/e2e stub: no SMTP connection, nodemailer serialises the message to JSON and logs it.
+    const jsonTransporter: Transporter = createTransport({ jsonTransport: true })
+    const sendMail = jsonTransporter.sendMail.bind(jsonTransporter)
+    // jsonTransport only returns the serialised message in `info.message`; log it so local runs
+    // and e2e can see which emails would have gone out (recipient, subject).
+    jsonTransporter.sendMail = (async (options: SendMailOptions) => {
+      // lets e2e simulate "mailer down" for one recipient without touching SMTP
+      if (String(options.to).endsWith('@fail.e2e')) throw new Error('[mailer] simulated failure')
+      const info = await sendMail(options)
+      console.log(
+        '[mailer] json email',
+        JSON.stringify({ to: options.to, subject: options.subject })
+      )
+      return info
+    }) as Transporter['sendMail']
+    transporter = jsonTransporter
+    console.log('[mailer] EMAIL_TRANSPORT=json: using nodemailer jsonTransport, no email is sent')
+  }
+
   if (!transporter) {
     transporter = createTransport({
       host: 'mail.privateemail.com',
@@ -56,7 +76,7 @@ export async function sendOrderPlacedEmail(args: SendOrderArgs) {
     ...defaultEmailOptions,
     to: email,
     subject: 'Thank you for your purchase.',
-    html: render(OrderPlaced(args))
+    html: await render(OrderPlaced(args))
   }
 
   const mailer = await getTransporter(pass)
@@ -69,7 +89,7 @@ export async function sendDispatchedOrderEmail(args: DispatchOrderArgs) {
     ...defaultEmailOptions,
     to: email,
     subject: 'Your order has been dispatched',
-    html: render(OrderDispatched(args))
+    html: await render(OrderDispatched(args))
   }
 
   const mailer = await getTransporter(pass)
@@ -82,7 +102,7 @@ export async function sendCancelOrderEmail(args: SendOrderArgs) {
     ...defaultEmailOptions,
     to: email,
     subject: 'Your order has been canceled',
-    html: render(OrderCanceled(args))
+    html: await render(OrderCanceled(args))
   }
 
   const mailer = await getTransporter(pass)
@@ -94,7 +114,7 @@ export async function sendEmailOrderNotification(args: OrderNotificationArgs) {
     ...defaultEmailOptions,
     to: 'contact@studiookkino.com',
     subject: `New OKKINO Order Placed - Order #${args.orderId}`,
-    html: render(OrderNotificationTemplate(args))
+    html: await render(OrderNotificationTemplate(args))
   }
 
   const mailer = await getTransporter(args.pass)

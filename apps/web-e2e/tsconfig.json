@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "types": ["node"],
+    "resolveJsonModule": true
+  },
+  "include": ["playwright.config.ts", "src/**/*.ts", "../../tools/database/seed-data.dev.ts"]
+}

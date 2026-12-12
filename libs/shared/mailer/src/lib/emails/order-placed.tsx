@@ -1,4 +1,4 @@
-import { Container, Img, Section, Text } from '@react-email/components'
+import { Container, Img, Section, Text } from 'react-email'
 import * as React from 'react'
 import { ProductSection } from './common/product-section'
 import { OrderDetails } from './common/order-details'

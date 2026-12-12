@@ -1,6 +1,6 @@
 'use client'
 import { z } from 'zod'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, Resolver } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import Editor from '../_components/editor'
 import MySelect from '../_components/select'
@@ -24,7 +24,9 @@ export default function ProductForm({ product }: { product?: ProductWithImages }
     formState: { errors, isValid },
     getValues
   } = useForm<ProductForm>({
-    resolver: zodResolver(productSchema),
+    // the schema coerces `order` and `discountPrice`, so its input type is wider than
+    // ProductForm (zod 4 types that as `unknown`); the form itself works with the parsed shape
+    resolver: zodResolver(productSchema) as Resolver<ProductForm>,
     defaultValues: product ? productSchema.parse(product) : undefined
   })
 

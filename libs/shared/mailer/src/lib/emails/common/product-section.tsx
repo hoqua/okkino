@@ -1,4 +1,4 @@
-import { Column, Img, Row, Section, Text } from '@react-email/components'
+import { Column, Img, Row, Section, Text } from 'react-email'
 import * as React from 'react'
 import { OrderProduct } from '@okkino/shared/schema'
 
@@ -62,7 +62,7 @@ export function ProductSection(props: { product: OrderProduct }) {
                 </td>
                 <td>
                   <Text className="m-0 mt-11 ml-2 text-xs font-bold uppercase">
-                    {product.discountPrice || product.price}
+                    €{(product.discountPrice || product.price) * product.quantity}
                   </Text>
                 </td>
               </tr>

@@ -1,4 +1,4 @@
-import { Section, Text } from '@react-email/components'
+import { Section, Text } from 'react-email'
 import * as React from 'react'
 
 type Props = {
@@ -28,7 +28,7 @@ export function OrderDetails(props: Props) {
               <Text className="m-0 text-gray-800 text-sm font-bold">ORDER SUBTOTAL:</Text>
             </td>
             <td>
-              <Text className="m-0 ml-2 text-sx text-gray-800">${subTotal}</Text>
+              <Text className="m-0 ml-2 text-sx text-gray-800">€{subTotal}</Text>
             </td>
           </tr>
 
@@ -37,7 +37,7 @@ export function OrderDetails(props: Props) {
               <Text className="m-0 text-gray-800 text-sm font-bold">SHIPPING:</Text>
             </td>
             <td>
-              <Text className="m-0 ml-2 text-sx text-gray-800">${shipping}</Text>
+              <Text className="m-0 ml-2 text-sx text-gray-800">€{shipping}</Text>
             </td>
           </tr>
 
@@ -46,7 +46,7 @@ export function OrderDetails(props: Props) {
               <Text className="m-0  text-gray-800 text-sm font-bold">TOTAL:</Text>
             </td>
             <td>
-              <Text className="m-0 ml-2 text-sx text-gray-800 ">${total}</Text>
+              <Text className="m-0 ml-2 text-sx text-gray-800 ">€{total}</Text>
             </td>
           </tr>
         </tbody>

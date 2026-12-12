@@ -4,11 +4,11 @@ import { RouteName } from '../../../components/common/constants'
 export const dynamic = 'force-static'
 
 interface IProductPageProps {
-  params: { productUrlName: string }
+  params: Promise<{ productUrlName: string }>
 }
 
 export default async function Page(props: IProductPageProps) {
-  const { params } = props
+  const params = await props.params
 
   return (
     <div

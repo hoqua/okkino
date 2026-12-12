@@ -10,8 +10,9 @@ import CancelOrderBtn from '../../_components/cancel-order-btn'
 import RefundBtn from '../../_components/refund-btn'
 import DeleteOrderBtn from '../../_components/delete-btn'
 
-export default async function OrderDetails(props: { params: { id: string } }) {
-  const order = await getOrder(props.params.id)
+export default async function OrderDetails(props: { params: Promise<{ id: string }> }) {
+  const { id } = await props.params
+  const order = await getOrder(id)
   const products = OrderProductSchema.array().parse(order?.products)
 
   if (!order) throw new Error('Order not found')

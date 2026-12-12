@@ -5,12 +5,13 @@ import ProductImages from './components/product-images'
 
 interface IRootLayoutProps {
   children: ReactNode
-  params: { productUrlName: string }
+  params: Promise<{ productUrlName: string }>
 }
 
 export default async function RootLayout(props: IRootLayoutProps) {
   const { params, children } = props
-  const product = await getProduct(decodeURI(params.productUrlName))
+  const { productUrlName } = await params
+  const product = await getProduct(decodeURI(productUrlName))
 
   if (!product) {
     notFound()

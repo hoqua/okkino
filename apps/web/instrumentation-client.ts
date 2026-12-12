@@ -1,12 +1,16 @@
 import * as Sentry from '@sentry/nextjs'
+import { beforeSend, denyUrls, ignoreErrors, sentryDsn } from './sentry.filters'
 
 Sentry.init({
-  dsn:
-    process.env.NODE_ENV === 'production'
-      ? 'https://01f8c52ebd9b45fd8f645b61599970fd@o4505696827932672.ingest.sentry.io/4505696829964288'
-      : undefined,
+  dsn: sentryDsn,
   // Replay may only be enabled for the client-side
   integrations: [Sentry.replayIntegration()],
+
+  // Environment noise (Instagram in-app browser, Deno scrapers, dropped connections): see
+  // sentry.filters.ts for what is dropped and why.
+  denyUrls,
+  ignoreErrors,
+  beforeSend,
 
   // Set tracesSampleRate to 1.0 to capture 100%
   // of transactions for performance monitoring.
@@ -24,3 +28,6 @@ Sentry.init({
   // `release` value here - use the environment variable `SENTRY_RELEASE`, so
   // that it will also get attached to your source maps
 })
+
+// Lets the SDK measure client-side navigations (App Router)
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart

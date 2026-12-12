@@ -1,9 +1,8 @@
 'use client'
-import { Control, FieldErrors, useFieldArray } from 'react-hook-form'
+import { Control, FieldErrors, useFieldArray, UseFormRegister } from 'react-hook-form'
 import Image from 'next/image'
 import { generateUploadDropzone } from '@uploadthing/react'
 import { OurFileRouter } from '../../../api/uploadthing/core'
-import { UseFormRegister } from 'react-hook-form/dist/types/form'
 import { ProductForm } from './form'
 
 export const UploadDropzone = generateUploadDropzone<OurFileRouter>()

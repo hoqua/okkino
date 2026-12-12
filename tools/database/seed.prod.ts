@@ -7,9 +7,8 @@ import {
   PRODUCT_SIZES
 } from '../../libs/web/utils-shared/src'
 
-const prisma = new PrismaClient()
-
-async function main() {
+/** Base reference data (lengths, colors, sizes, categories, home blocks). Shared with seed.dev.ts. */
+export async function seedBaseData(prisma: PrismaClient) {
   await Promise.all(
     PRODUCT_LENGTHS.map((length) => {
       return prisma.productLength.upsert({
@@ -70,12 +69,20 @@ async function main() {
   )
 }
 
-main()
-  .then(async () => {
-    await prisma.$disconnect()
-  })
-  .catch(async (e) => {
-    console.error(e)
-    await prisma.$disconnect()
-    process.exit(1)
-  })
+async function main() {
+  const prisma = new PrismaClient()
+  await seedBaseData(prisma)
+    .then(async () => {
+      await prisma.$disconnect()
+    })
+    .catch(async (e) => {
+      console.error(e)
+      await prisma.$disconnect()
+      process.exit(1)
+    })
+}
+
+// Only run when executed directly (`pnpm cd:db-seed`), not when imported by seed.dev.ts.
+if (require.main === module) {
+  main()
+}

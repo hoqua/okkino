@@ -9,20 +9,82 @@ jobs:
   main:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # pnpm version comes from "packageManager" in package.json
       - uses: pnpm/action-setup@v4
-        with:
-          version: 9
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: .nvmrc
           cache: 'pnpm'
-      - uses: nrwl/nx-set-shas@v3
+      - uses: nrwl/nx-set-shas@v4
       - run: pnpm install --frozen-lockfile
-      - run: npx prisma generate
+      - run: pnpm exec prisma generate
 
-      - run: npx nx format:check
-      - run: npx nx affected --target=lint --parallel=3
-      - run: OKKINO_ENV=build npx nx affected --target=build --parallel=3 --exclude=web,web-admin
+      - run: pnpm exec nx format:check
+      - run: pnpm exec nx affected --target=lint --parallel=3
+      - run: pnpm exec nx affected --target=test --parallel=3
+      - run: OKKINO_ENV=build pnpm exec nx affected --target=build --parallel=3 --exclude=web,web-admin
+
+  # Storefront e2e and both production builds. Needs no secrets: Postgres and stripe-mock run as
+  # service containers and every value comes from .local.env.example (dummy keys, json mailer).
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres
+        env:
+          POSTGRES_PASSWORD: mysecretpassword
+        ports:
+          - 5555:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      stripe-mock:
+        image: stripe/stripe-mock:latest
+        ports:
+          - 12111:12111
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: cp .local.env.example .local.env
+      - run: pnpm exec env-cmd -f .local.env prisma migrate deploy
+      - run: pnpm db:seed:dev
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - run: pnpm e2e:web
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-test-results
+          path: apps/web-e2e/test-results
+          retention-days: 7
+
+      # The storefront is prerendered from the DB, so its build needs the seeded Postgres too.
+      # The DSN points at a closed local port: a CI build must not report to the production project.
+      - run: pnpm exec nx build web
+        env:
+          NEXT_PUBLIC_SENTRY_DSN: http://ci@127.0.0.1:9/1
+      # The same suite against the production build: prerendering and hydration only show up here
+      # (the dev server renders every page on request).
+      - name: e2e against the production build
+        run: |
+          pnpm exec env-cmd -f .local.env next start dist/apps/web -p 4311 > /tmp/web-prod.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:4311/shop && break; sleep 1; done
+          E2E_BASE_URL=http://localhost:4311 pnpm e2e:web
+      # Placeholders only: the admin build reads these while collecting page data.
+      - run: pnpm exec nx build web-admin
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk
+          CLERK_SECRET_KEY: sk_test_placeholderplaceholderplaceholder
+          # base64 of {"apiKey":"sk_live_placeholder","appId":"placeholder","regions":["fra1"]}
+          UPLOADTHING_TOKEN: eyJhcGlLZXkiOiJza19saXZlX3BsYWNlaG9sZGVyIiwiYXBwSWQiOiJwbGFjZWhvbGRlciIsInJlZ2lvbnMiOlsiZnJhMSJdfQ==
+          DEPLOY_HOOK_URL: https://example.invalid/hook
