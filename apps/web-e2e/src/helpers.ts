@@ -178,12 +178,36 @@ export async function stubStripeCheckout(page: Page) {
   return stripeJsRequests
 }
 
+/**
+ * Clicks the colour option of the product page by colour NAME. ColorCube has no label, and the
+ * options come out in DB row order (random uuids: differs between databases, e.g. local vs CI),
+ * so "the first cube" is not a stable choice: the cube is found by its background colour.
+ */
+export async function pickColor(page: Page, name: string) {
+  const { value } = await db().color.findUniqueOrThrow({ where: { name } })
+  const options = page.locator('div.cursor-pointer:has(div[style*="background-color"])')
+  await options.first().waitFor()
+  const index = await options.evaluateAll((nodes, cssColor) => {
+    // let the browser normalise the DB value (hex) the same way it normalised the cube's style
+    const probe = document.createElement('div')
+    probe.style.backgroundColor = cssColor
+    document.body.append(probe)
+    const wanted = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return nodes.findIndex((node) => {
+      const cube = node.querySelector('div[style*="background-color"]')
+      return !!cube && getComputedStyle(cube).backgroundColor === wanted
+    })
+  }, value)
+  if (index < 0) throw new Error(`no colour option "${name}" (${value}) on ${page.url()}`)
+  await options.nth(index).click()
+}
+
 export async function addToCartViaUi(page: Page, product: (typeof DEV_PRODUCTS)[number]) {
   await page.goto(`/product/${product.urlName}`)
   await page.getByText(product.sizes[0], { exact: true }).first().click()
   if (product.colors.length > 1) {
-    // ColorCube has no label; options are the clickable wrappers around a coloured div
-    await page.locator('div.cursor-pointer:has(div[style*="background-color"])').first().click()
+    await pickColor(page, product.colors[0])
   }
   await page.getByRole('button', { name: 'Add to cart' }).click()
   await page.getByRole('button', { name: 'Close' }).click()

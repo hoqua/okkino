@@ -5,6 +5,7 @@ import {
   cartItemFor,
   db,
   failOnSentryRequests,
+  pickColor,
   SEED,
   seedCart,
   stubStripeCheckout
@@ -25,7 +26,7 @@ test.describe('cart', () => {
     await expect(page.getByText('Color', { exact: true })).toHaveClass(/text-red-400/)
 
     await page.getByText('M', { exact: true }).click()
-    await page.locator('div.cursor-pointer:has(div[style*="background-color"])').first().click()
+    await pickColor(page, 'camel')
     await page.getByRole('button', { name: 'Add to cart' }).click()
 
     // popup with the added product
